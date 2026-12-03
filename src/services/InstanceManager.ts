@@ -59,6 +59,11 @@ interface InstanceManagerOptions {
   proxyPool?: ProxyPoolService;
   /** Applied to instances that did not set `syncFullHistory` themselves. */
   defaultSyncFullHistory?: boolean;
+  /** Message-store limits of every instance; an unset one keeps miaw-core's default. */
+  messageStore?: Pick<
+    MiawClientOptions,
+    'maxMessagesPerChat' | 'maxStoredMessages' | 'storeMessageThumbnails'
+  >;
 }
 
 interface ManagedInstance {
@@ -455,7 +460,11 @@ export class InstanceManager extends EventEmitter {
     // which is what makes it reachable for instances the gateway provisions.
     const syncFullHistory =
       config.clientOptions?.syncFullHistory ?? this.options.defaultSyncFullHistory;
+    const messageStore = Object.fromEntries(
+      Object.entries(this.options.messageStore ?? {}).filter(([, value]) => value !== undefined),
+    );
     const clientOptions: MiawClientOptions = {
+      ...messageStore,
       ...config.clientOptions,
       instanceId: config.instanceId,
       sessionPath: this.options.sessionPath,

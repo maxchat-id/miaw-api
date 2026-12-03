@@ -141,7 +141,9 @@ describe('v2 message sending', () => {
     );
   });
 
-  it('404s an unknown quoted message rather than sending unquoted', async () => {
+  // miaw-core keeps only the newest messages of a chat: a reply to one that
+  // is no longer stored must still go out.
+  it('sends without the quote when the quoted message is no longer stored', async () => {
     const res = await post('/instances/bot/messages/text', {
       to: '628111',
       text: 'balas',
@@ -149,8 +151,32 @@ describe('v2 message sending', () => {
       quoted: 'MISSING',
     });
 
-    expect(res.statusCode).toBe(404);
-    expect(client.sendText).not.toHaveBeenCalled();
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data).toMatchObject({ messageId: 'MSG-1', to: '628111' });
+    expect(client.sendText).toHaveBeenCalledWith('628111', 'balas', undefined);
+  });
+
+  it('looks in every chat before giving up on a quote without chatJid', async () => {
+    client.getMessageCounts.mockReturnValue(
+      new Map([
+        ['628111@s.whatsapp.net', 1],
+        ['628222@s.whatsapp.net', 1],
+      ]),
+    );
+
+    const res = await post('/instances/bot/messages/image', {
+      to: '628111',
+      image: 'https://x.test/a.png',
+      quoted: 'MISSING',
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(client.getChatMessages).toHaveBeenCalledTimes(2);
+    expect(client.sendImage).toHaveBeenCalledWith(
+      '628111',
+      'https://x.test/a.png',
+      expect.objectContaining({ quoted: undefined }),
+    );
   });
 
   it('503s when the instance exists but is not connected', async () => {

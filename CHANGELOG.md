@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **A reply to a message that is no longer stored is sent without the quote
+  instead of failing.** miaw-core now keeps only the newest messages of each
+  chat, so the message a `quoted` id names can be gone from the store. Every
+  send route (v1 `/send-text`, `/send-media` and the typed v1 routes; v2
+  `/messages/*`) used to answer 404 `Message not found` in that case and send
+  nothing. It now sends the message unquoted and logs a warning.
+  **An unknown or mistyped `quoted` id therefore no longer answers 404.**
+- The message-store limits of miaw-core can be set for every instance:
+  `MIAW_MAX_MESSAGES_PER_CHAT` (default 500), `MIAW_MAX_STORED_MESSAGES`
+  (default 10000) and `MIAW_STORE_MESSAGE_THUMBNAILS` (default false). `0`
+  switches a limit off. `GET .../chats/:chatJid/messages` and the other routes
+  that read stored messages (react, edit, delete, forward, media download)
+  only reach the messages still stored.
+
 ## [1.4.0] - 2026-08-15
 
 **Validation errors match the documented catalogue.** One response code

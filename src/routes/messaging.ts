@@ -16,7 +16,7 @@
  * POST /instances/:id/messages/document - Send document message
  */
 
-import { FastifyInstance } from 'fastify';
+import { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import type { MiawClient, MiawMessage } from 'miaw-core';
 import { createAuthMiddleware } from '../middleware/auth';
 import { NotFoundError, BadRequestError, ServiceUnavailableError } from '../utils/errorHandler';
@@ -75,16 +75,26 @@ async function requireMessage(
 
 /**
  * Resolve an optional `quoted` messageId to a MiawMessage for reply support.
+ *
+ * miaw-core keeps only the newest messages of a chat, so the quoted one may no
+ * longer be stored. The message is then sent without the quote: a reply that
+ * arrives as a plain message is better than one that is not sent at all.
  */
 async function resolveQuotedMessage(
   client: MiawClient,
   quotedId: string | undefined,
-  chatJid?: string,
+  chatJid: string | undefined,
+  log: FastifyBaseLogger,
 ): Promise<MiawMessage | undefined> {
   if (!quotedId) {
     return undefined;
   }
-  return requireMessage(client, quotedId, chatJid);
+  const message = await findMessageById(client, quotedId, chatJid);
+  if (!message) {
+    log.warn({ quoted: quotedId, chatJid }, 'Quoted message is not stored; sending without it');
+    return undefined;
+  }
+  return message;
 }
 
 /**
@@ -208,7 +218,7 @@ export async function messagingRoutes(server: FastifyInstance): Promise<void> {
         throw new ServiceUnavailableError('Instance is not connected');
       }
 
-      const quoted = await resolveQuotedMessage(client, body.quoted, body.chatJid);
+      const quoted = await resolveQuotedMessage(client, body.quoted, body.chatJid, request.log);
 
       try {
         const result = await client.sendText(
@@ -351,7 +361,7 @@ export async function messagingRoutes(server: FastifyInstance): Promise<void> {
         throw new ServiceUnavailableError('Instance is not connected');
       }
 
-      const quoted = await resolveQuotedMessage(client, body.quoted, body.chatJid);
+      const quoted = await resolveQuotedMessage(client, body.quoted, body.chatJid, request.log);
 
       try {
         // miaw-core has no generic sendMedia; dispatch by mimetype.
@@ -1496,7 +1506,7 @@ export async function messagingRoutes(server: FastifyInstance): Promise<void> {
         throw new ServiceUnavailableError('Instance is not connected');
       }
 
-      const quoted = await resolveQuotedMessage(client, body.quoted, body.chatJid);
+      const quoted = await resolveQuotedMessage(client, body.quoted, body.chatJid, request.log);
 
       try {
         const result = await client.sendImage(body.to, body.image, {
@@ -1633,7 +1643,7 @@ export async function messagingRoutes(server: FastifyInstance): Promise<void> {
         throw new ServiceUnavailableError('Instance is not connected');
       }
 
-      const quoted = await resolveQuotedMessage(client, body.quoted, body.chatJid);
+      const quoted = await resolveQuotedMessage(client, body.quoted, body.chatJid, request.log);
 
       try {
         const result = await client.sendVideo(body.to, body.video, {
@@ -1768,7 +1778,7 @@ export async function messagingRoutes(server: FastifyInstance): Promise<void> {
         throw new ServiceUnavailableError('Instance is not connected');
       }
 
-      const quoted = await resolveQuotedMessage(client, body.quoted, body.chatJid);
+      const quoted = await resolveQuotedMessage(client, body.quoted, body.chatJid, request.log);
 
       try {
         const result = await client.sendAudio(body.to, body.audio, {
@@ -1902,7 +1912,7 @@ export async function messagingRoutes(server: FastifyInstance): Promise<void> {
         throw new ServiceUnavailableError('Instance is not connected');
       }
 
-      const quoted = await resolveQuotedMessage(client, body.quoted, body.chatJid);
+      const quoted = await resolveQuotedMessage(client, body.quoted, body.chatJid, request.log);
 
       try {
         const result = await client.sendDocument(body.to, body.document, {

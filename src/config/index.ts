@@ -38,6 +38,12 @@ interface Config {
   // Undefined leaves miaw-core's own default (full sync on) in place.
   defaultSyncFullHistory?: boolean;
 
+  // Message-store limits for every instance. Undefined leaves miaw-core's own
+  // defaults in place (500 per chat, 10000 per instance, no thumbnails).
+  maxMessagesPerChat?: number;
+  maxStoredMessages?: number;
+  storeMessageThumbnails?: boolean;
+
   // Proxy Pool
   proxyFile?: string;
   proxyStrategy: ProxyRotationStrategy;
@@ -76,6 +82,18 @@ function loadConfig(): Config {
       'MIAW_SYNC_FULL_HISTORY',
       process.env.MIAW_SYNC_FULL_HISTORY,
     ),
+    maxMessagesPerChat: parseOptionalCount(
+      'MIAW_MAX_MESSAGES_PER_CHAT',
+      process.env.MIAW_MAX_MESSAGES_PER_CHAT,
+    ),
+    maxStoredMessages: parseOptionalCount(
+      'MIAW_MAX_STORED_MESSAGES',
+      process.env.MIAW_MAX_STORED_MESSAGES,
+    ),
+    storeMessageThumbnails: parseOptionalBoolean(
+      'MIAW_STORE_MESSAGE_THUMBNAILS',
+      process.env.MIAW_STORE_MESSAGE_THUMBNAILS,
+    ),
     proxyFile: process.env.MIAW_PROXY_FILE || undefined,
     proxyStrategy: parseProxyStrategy(process.env.MIAW_PROXY_STRATEGY),
     webhookTimeout: parseInt(process.env.WEBHOOK_TIMEOUT_MS || '10000', 10),
@@ -106,6 +124,18 @@ function parseOptionalBoolean(name: string, value: string | undefined): boolean 
     return false;
   }
   throw new Error(`Invalid ${name} "${value}". Expected "true" or "false".`);
+}
+
+/** A whole number from 0 up; 0 switches the limit off. */
+function parseOptionalCount(name: string, value: string | undefined): number | undefined {
+  if (value === undefined || value.trim() === '') {
+    return undefined;
+  }
+  const count = Number(value);
+  if (!Number.isInteger(count) || count < 0) {
+    throw new Error(`Invalid ${name} "${value}". Expected a whole number, 0 or more.`);
+  }
+  return count;
 }
 
 function parseProxyStrategy(value: string | undefined): ProxyRotationStrategy {

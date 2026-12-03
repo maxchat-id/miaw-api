@@ -24,7 +24,7 @@
  * following the same shape as the ported ones.
  */
 
-import { FastifyInstance } from 'fastify';
+import { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import type { ContactCard, MiawClient, MiawMessage, SendMessageResult } from 'miaw-core';
 import { createAuthMiddleware } from '../../middleware/auth';
 import { NotFoundError, BadRequestError, ServiceUnavailableError } from '../../utils/errorHandler';
@@ -63,33 +63,32 @@ function requireConnectedClient(server: FastifyInstance, instanceId: string): Mi
 /**
  * miaw-core needs the full MiawMessage (with `raw`) to quote a reply, so the
  * id is resolved against the in-memory store first.
+ *
+ * The store keeps only the newest messages of a chat, so the quoted one may no
+ * longer be there. The message is then sent without the quote: a reply that
+ * arrives as a plain message is better than one that is not sent at all.
  */
 async function resolveQuoted(
   client: MiawClient,
   quotedId: string | undefined,
-  chatJid?: string,
+  chatJid: string | undefined,
+  log: FastifyBaseLogger,
 ): Promise<MiawMessage | undefined> {
   if (!quotedId) {
     return undefined;
   }
 
-  if (chatJid) {
-    const result = await client.getChatMessages(chatJid);
-    const found = result.success ? result.messages?.find((m) => m.id === quotedId) : undefined;
-    if (!found) {
-      throw new NotFoundError('Message');
-    }
-    return found;
-  }
-
-  for (const jid of client.getMessageCounts().keys()) {
+  const jids = chatJid ? [chatJid] : client.getMessageCounts().keys();
+  for (const jid of jids) {
     const result = await client.getChatMessages(jid);
     const found = result.success ? result.messages?.find((m) => m.id === quotedId) : undefined;
     if (found) {
       return found;
     }
   }
-  throw new NotFoundError('Message');
+
+  log.warn({ quoted: quotedId, chatJid }, 'Quoted message is not stored; sending without it');
+  return undefined;
 }
 
 /**
@@ -134,7 +133,7 @@ export async function messagingSendRoutesV2(server: FastifyInstance): Promise<vo
       const body = request.body as SendBody & { text: string };
 
       const client = requireConnectedClient(server, instanceId);
-      const quoted = await resolveQuoted(client, body.quoted, body.chatJid);
+      const quoted = await resolveQuoted(client, body.quoted, body.chatJid, request.log);
 
       const data = await send('message', body.to, () =>
         client.sendText(
@@ -170,7 +169,7 @@ export async function messagingSendRoutesV2(server: FastifyInstance): Promise<vo
       assertTagsAllowed(body.viewOnce, body.mentions);
 
       const client = requireConnectedClient(server, instanceId);
-      const quoted = await resolveQuoted(client, body.quoted, body.chatJid);
+      const quoted = await resolveQuoted(client, body.quoted, body.chatJid, request.log);
 
       const data = await send('image', body.to, () =>
         client.sendImage(body.to, body.image, {
@@ -207,7 +206,7 @@ export async function messagingSendRoutesV2(server: FastifyInstance): Promise<vo
       assertTagsAllowed(body.viewOnce, body.mentions);
 
       const client = requireConnectedClient(server, instanceId);
-      const quoted = await resolveQuoted(client, body.quoted, body.chatJid);
+      const quoted = await resolveQuoted(client, body.quoted, body.chatJid, request.log);
 
       const data = await send('video', body.to, () =>
         client.sendVideo(body.to, body.video, {
@@ -243,7 +242,7 @@ export async function messagingSendRoutesV2(server: FastifyInstance): Promise<vo
       };
 
       const client = requireConnectedClient(server, instanceId);
-      const quoted = await resolveQuoted(client, body.quoted, body.chatJid);
+      const quoted = await resolveQuoted(client, body.quoted, body.chatJid, request.log);
 
       const data = await send('audio', body.to, () =>
         client.sendAudio(body.to, body.audio, {
@@ -277,7 +276,7 @@ export async function messagingSendRoutesV2(server: FastifyInstance): Promise<vo
       };
 
       const client = requireConnectedClient(server, instanceId);
-      const quoted = await resolveQuoted(client, body.quoted, body.chatJid);
+      const quoted = await resolveQuoted(client, body.quoted, body.chatJid, request.log);
 
       const data = await send('document', body.to, () =>
         client.sendDocument(body.to, body.document, {
@@ -326,7 +325,7 @@ export async function messagingSendRoutesV2(server: FastifyInstance): Promise<vo
       };
 
       const client = requireConnectedClient(server, instanceId);
-      const quoted = await resolveQuoted(client, body.quoted, body.chatJid);
+      const quoted = await resolveQuoted(client, body.quoted, body.chatJid, request.log);
 
       const data = await send('location', body.to, () =>
         client.sendLocation(body.to, body.latitude, body.longitude, {
@@ -378,7 +377,7 @@ export async function messagingSendRoutesV2(server: FastifyInstance): Promise<vo
       const body = request.body as SendBody & { contacts: ContactCard[] };
 
       const client = requireConnectedClient(server, instanceId);
-      const quoted = await resolveQuoted(client, body.quoted, body.chatJid);
+      const quoted = await resolveQuoted(client, body.quoted, body.chatJid, request.log);
 
       const data = await send('contact', body.to, () =>
         client.sendContact(body.to, body.contacts, { quoted }),
@@ -413,7 +412,7 @@ export async function messagingSendRoutesV2(server: FastifyInstance): Promise<vo
       const body = request.body as SendBody & { sticker: string };
 
       const client = requireConnectedClient(server, instanceId);
-      const quoted = await resolveQuoted(client, body.quoted, body.chatJid);
+      const quoted = await resolveQuoted(client, body.quoted, body.chatJid, request.log);
 
       const data = await send('sticker', body.to, () =>
         client.sendSticker(body.to, body.sticker, { quoted }),
@@ -464,7 +463,7 @@ export async function messagingSendRoutesV2(server: FastifyInstance): Promise<vo
       };
 
       const client = requireConnectedClient(server, instanceId);
-      const quoted = await resolveQuoted(client, body.quoted, body.chatJid);
+      const quoted = await resolveQuoted(client, body.quoted, body.chatJid, request.log);
 
       if (body.selectableCount !== undefined && body.selectableCount > body.options.length) {
         throw new BadRequestError('selectableCount cannot exceed the number of options');
