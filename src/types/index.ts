@@ -30,6 +30,7 @@ export type InstanceClientOptions = Pick<
   | 'proxy'
   | 'usePairingCode'
   | 'phoneNumber'
+  | 'messageRetentionDays'
 >;
 
 export interface InstanceConfig {
@@ -54,6 +55,8 @@ export interface InstanceState {
   lastQr?: string;
   /** Last pairing code received; cleared on connect, like lastQr. */
   lastPairingCode?: string;
+  /** Days the sqlite message store keeps messages (0 = all), whoever set it. */
+  messageRetentionDays: number;
 }
 
 // ============================================================================

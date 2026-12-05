@@ -8,6 +8,7 @@
 import { FastifyInstance } from 'fastify';
 import { InstanceManager } from '../services/InstanceManager';
 import { NotFoundError, BadRequestError } from '../utils/errorHandler';
+import { messagePagingQuery, toMessagePaging } from '../utils/message-paging';
 
 /**
  * Register basic GET operation routes
@@ -262,6 +263,11 @@ WhatsApp uses LID (Limited ID) as a privacy measure for phone numbers. When What
 
 **Note:** Returns empty array if chat has no messages in store.
 
+**Paging:** without \`limit\` or \`before\` the route returns the messages held in memory.
+With either, it pages through every stored message, from the newest page to older ones
+(each page oldest first): pass the \`nextCursor\` of a response as \`before\` for the older
+ones. No \`nextCursor\` = last page.
+
 **Response:** Array of MiawMessage objects with:
 - \`id\`: Message ID
 - \`from\`: Sender JID
@@ -283,6 +289,7 @@ WhatsApp uses LID (Limited ID) as a privacy measure for phone numbers. When What
             },
           },
         },
+        querystring: messagePagingQuery,
       },
     },
     async (request, reply) => {
@@ -293,7 +300,10 @@ WhatsApp uses LID (Limited ID) as a privacy measure for phone numbers. When What
         throw new NotFoundError('Instance');
       }
 
-      const result = await client.getChatMessages(jid);
+      const paging = toMessagePaging(request.query);
+      const result = paging
+        ? await client.getChatMessages(jid, paging)
+        : await client.getChatMessages(jid);
 
       if (!result.success) {
         throw new BadRequestError('Failed to fetch messages', result);

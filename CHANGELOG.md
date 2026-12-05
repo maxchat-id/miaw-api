@@ -7,8 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **SQLite message store** (miaw-core `messageStore: "sqlite"`, Node.js >= 22.13):
+  `MESSAGE_STORE=sqlite` keeps every message of an instance in
+  `sessions/<id>/messages.db` with flat memory. Default stays `memory`.
+  Rollback = `MESSAGE_STORE=memory` (it loads `messages.json`, left in place by
+  the import; messages received since then are only in `messages.db`).
+- **Message retention:** `MESSAGE_RETENTION_DAYS` (default 90, `0` = keep all),
+  per instance via `clientOptions.messageRetentionDays` on create, and while
+  running via `PATCH /instances/:id` or v2 `PATCH .../runtime`; persisted in the
+  registry and returned in the instance responses.
+- **Paging** on `GET .../chats/:jid/messages` (v1 and v2): `limit` (1..500,
+  default 50) and `before` reach every stored message; responses carry
+  `nextCursor` (v2: `data.nextCursor`, `null` on the last page). Without either
+  the route returns the in-memory messages as before.
+
 ### Changed
 
+- Quote, react, edit, delete, forward and media download look the message up
+  with miaw-core `getStoredMessage()`, so they reach every stored message
+  without loading whole chats into memory.
+- `replaceProxy` disposes the old client (closes its message store) instead of
+  only disconnecting it.
+- The `Instance error` log carries the error `code` (`MESSAGE_STORE_WRITE_FAILED`,
+  `MESSAGE_STORE_UNAVAILABLE`, ...).
+- Shutdown closes every message store.
 - **A reply to a message that is no longer stored is sent without the quote
   instead of failing.** miaw-core now keeps only the newest messages of each
   chat, so the message a `quoted` id names can be gone from the store. Every

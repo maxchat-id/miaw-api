@@ -405,13 +405,13 @@ npm run test:integration -- setup
 
 ### Instance Management
 
-| Method | Endpoint         | Description               |
-| ------ | ---------------- | ------------------------- |
-| POST   | `/instances`     | Create new instance       |
-| GET    | `/instances`     | List all instances        |
-| GET    | `/instances/:id` | Get instance details      |
-| PATCH  | `/instances/:id` | Update webhook URL/events |
-| DELETE | `/instances/:id` | Delete instance           |
+| Method | Endpoint         | Description                                       |
+| ------ | ---------------- | ------------------------------------------------- |
+| POST   | `/instances`     | Create new instance                               |
+| GET    | `/instances`     | List all instances                                |
+| GET    | `/instances/:id` | Get instance details                              |
+| PATCH  | `/instances/:id` | Update webhook URL/events, `messageRetentionDays` |
+| DELETE | `/instances/:id` | Delete instance                                   |
 
 ### Connection
 
@@ -542,6 +542,8 @@ npm run test:integration -- setup
 | `WEBHOOK_RETRY_DELAY_MS` | 60000         | Initial retry delay (ms)                                                          |
 | `WEBHOOK_SSRF_ALLOWLIST` | -             | Hosts exempt from the webhook SSRF check (comma-separated; `host` or `host:port`) |
 | `SESSION_PATH`           | ./sessions    | Session storage path                                                              |
+| `MESSAGE_STORE`          | memory        | Message store: `memory` (messages.json) or `sqlite` (messages.db, Node >= 22.13)  |
+| `MESSAGE_RETENTION_DAYS` | 90            | Days the sqlite store keeps a message; `0` keeps all (per-instance override)      |
 | `MIAW_PROXY_FILE`        | -             | Optional mounted TXT/JSON proxy pool                                              |
 | `MIAW_PROXY_STRATEGY`    | deterministic | Pool selection strategy                                                           |
 | `LOG_LEVEL`              | info          | Log level (debug, info, warn, error)                                              |

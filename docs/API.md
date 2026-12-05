@@ -46,8 +46,14 @@ Collections put their metadata inside `data`, never beside it:
 { "success": true, "data": { "items": [], "total": 0 } }
 ```
 
-Cursor-paged collections (catalog products, newsletter messages) add
-`nextCursor`, which is `null` on the last page.
+Cursor-paged collections (catalog products, newsletter messages, chat
+messages) add `nextCursor`, which is `null` on the last page.
+
+`GET …/chats/{chatJid}/messages` without `limit` or `before` returns the
+messages held in memory. With either it pages through every stored message:
+`limit` 1..500 (default 50, `400` outside it), each page holds the newest
+messages older than `before`, oldest first; pass `data.nextCursor` as `before`
+for the next, older page.
 
 `data` never contains a second `success` flag. If an operation only needs to
 report that it happened, `data` says what changed — `{ "deleted": true }`,
@@ -319,7 +325,7 @@ A test delivery answers `202` once queued; delivery and retries happen in the ba
 
 ### Session
 
-`authentication` is the pairing with WhatsApp, `session` the credentials on disk, `runtime` the client object in this process. `PATCH …/runtime` changes `debug`, `autoReconnect`, `maxReconnectAttempts` and `reconnectDelay`; transport settings are absent because the socket binds them at construction.
+`authentication` is the pairing with WhatsApp, `session` the credentials on disk, `runtime` the client object in this process. `PATCH …/runtime` changes `debug`, `autoReconnect`, `maxReconnectAttempts`, `reconnectDelay` and `messageRetentionDays` (kept across restarts); transport settings are absent because the socket binds them at construction.
 
 | Method   | Path               | Purpose                |
 | -------- | ------------------ | ---------------------- |

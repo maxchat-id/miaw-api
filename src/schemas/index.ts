@@ -128,6 +128,7 @@ export function registerSchemas(server: FastifyInstance): void {
           },
           usePairingCode: { type: 'boolean' },
           phoneNumber: { type: 'string', pattern: '^[0-9]+$' },
+          messageRetentionDays: { type: 'integer', minimum: 0 },
         },
         allOf: [
           {
@@ -171,6 +172,11 @@ export function registerSchemas(server: FastifyInstance): void {
           ],
         },
         nullable: true,
+      },
+      messageRetentionDays: {
+        type: 'integer',
+        minimum: 0,
+        description: 'Days the sqlite message store keeps messages; 0 keeps all',
       },
     },
   });

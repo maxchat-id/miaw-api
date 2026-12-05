@@ -65,24 +65,18 @@ function requireConnectedClient(server: FastifyInstance, instanceId: string): Mi
 
 /**
  * miaw-core's message operations need the full MiawMessage (with `raw`), which
- * only exists in the in-memory store — an id alone is not enough. Without
- * `chatJid` every chat has to be scanned, so callers should pass it.
+ * only exists in miaw-core's message store — an id alone is not enough.
  */
 async function requireMessage(
   client: MiawClient,
   messageId: string,
   chatJid?: string,
 ): Promise<MiawMessage> {
-  const jids = chatJid ? [chatJid] : [...client.getMessageCounts().keys()];
-
-  for (const jid of jids) {
-    const result = await client.getChatMessages(jid);
-    const found = result.success ? result.messages?.find((m) => m.id === messageId) : undefined;
-    if (found) {
-      return found;
-    }
+  const found = client.getStoredMessage(messageId, chatJid);
+  if (!found) {
+    throw new NotFoundError('Message');
   }
-  throw new NotFoundError('Message');
+  return found;
 }
 
 /**

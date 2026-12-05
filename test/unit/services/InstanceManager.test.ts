@@ -9,6 +9,7 @@ const coreMock = vi.hoisted(() => ({ clients: [] as any[], options: [] as any[] 
 // Mock miaw-core so createInstance does not spin up a real WhatsApp client
 vi.mock('miaw-core', () => {
   class MiawClient {
+    getRuntimeOptions = vi.fn(() => ({ messageRetentionDays: 90 }));
     handlers = new Map<string, (...args: any[]) => void>();
     on = vi.fn((event: string, handler: (...args: any[]) => void) => {
       this.handlers.set(event, handler);
@@ -192,6 +193,8 @@ describe('InstanceManager proxy resolution', () => {
 
     expect(coreMock.clients).toHaveLength(2);
     expect(coreMock.clients[0].removeAllListeners).toHaveBeenCalledOnce();
+    // Disposed, not only disconnected: its message store and retention timer go with it.
+    expect(coreMock.clients[0].dispose).toHaveBeenCalledOnce();
     expect(coreMock.clients[1].disconnect).not.toHaveBeenCalled();
     expect(coreMock.options[1]).toMatchObject({
       instanceId: 'bot',
@@ -319,6 +322,22 @@ describe('InstanceManager.dispose', () => {
     await disposal;
 
     expect(maxActive).toBe(2);
+  });
+
+  it('logs the code of a client error', async () => {
+    const logger = { info: vi.fn(), error: vi.fn() };
+    (manager as any).logger = logger;
+    await manager.createInstance({ instanceId: 'bot' });
+
+    const error = Object.assign(new Error('disk full'), { code: 'MESSAGE_STORE_WRITE_FAILED' });
+    coreMock.clients[0].emitTest('error', error);
+
+    expect(logger.error).toHaveBeenCalledWith(
+      { instanceId: 'bot', error: 'disk full', code: 'MESSAGE_STORE_WRITE_FAILED' },
+      'Instance error',
+    );
+    // Settle the registry write createInstance started, so it cannot race the next test's.
+    await (manager as any).persistQueue;
   });
 
   it('attempts every client, cleans state, and rejects with all disposal failures', async () => {

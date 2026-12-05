@@ -26,11 +26,9 @@ describe('v2 message sending', () => {
       sendVideo: vi.fn(async () => ({ success: true, messageId: 'MSG-1' })),
       sendAudio: vi.fn(async () => ({ success: true, messageId: 'MSG-1' })),
       sendDocument: vi.fn(async () => ({ success: true, messageId: 'MSG-1' })),
-      getChatMessages: vi.fn(async () => ({
-        success: true,
-        messages: [{ id: 'QUOTED-1', raw: {} }],
-      })),
-      getMessageCounts: vi.fn(() => new Map([['628111@s.whatsapp.net', 1]])),
+      getStoredMessage: vi.fn((id: string) =>
+        id === 'QUOTED-1' ? { id: 'QUOTED-1', raw: {} } : undefined,
+      ),
     };
 
     const instanceManager = {
@@ -157,13 +155,6 @@ describe('v2 message sending', () => {
   });
 
   it('looks in every chat before giving up on a quote without chatJid', async () => {
-    client.getMessageCounts.mockReturnValue(
-      new Map([
-        ['628111@s.whatsapp.net', 1],
-        ['628222@s.whatsapp.net', 1],
-      ]),
-    );
-
     const res = await post('/instances/bot/messages/image', {
       to: '628111',
       image: 'https://x.test/a.png',
@@ -171,7 +162,7 @@ describe('v2 message sending', () => {
     });
 
     expect(res.statusCode).toBe(200);
-    expect(client.getChatMessages).toHaveBeenCalledTimes(2);
+    expect(client.getStoredMessage).toHaveBeenCalledWith('MISSING', undefined);
     expect(client.sendImage).toHaveBeenCalledWith(
       '628111',
       'https://x.test/a.png',

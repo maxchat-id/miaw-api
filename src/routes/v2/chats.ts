@@ -28,6 +28,7 @@
 import { FastifyInstance } from 'fastify';
 import type { MiawClient } from 'miaw-core';
 import { createAuthMiddleware } from '../../middleware/auth';
+import { messagePagingQuery, toMessagePaging } from '../../utils/message-paging';
 import {
   ApiError,
   NotFoundError,
@@ -114,10 +115,14 @@ export async function chatRoutesV2(server: FastifyInstance): Promise<void> {
       schema: {
         description:
           'List the messages held for a chat. Use POST .../message-history-loads first ' +
-          'to pull older messages from WhatsApp into the store.',
+          'to pull older messages from WhatsApp into the store. Without limit or before: ' +
+          'the messages held in memory. With either: every stored message, newest page first ' +
+          '(each page oldest first); ' +
+          'pass data.nextCursor as before for the older ones (null on the last page).',
         tags: ['Chats'],
         summary: 'List chat messages',
         params: chatParams,
+        querystring: messagePagingQuery,
       },
     },
     async (request, reply) => {
@@ -127,13 +132,19 @@ export async function chatRoutesV2(server: FastifyInstance): Promise<void> {
       };
       const client = requireConnectedClient(server, instanceId);
 
-      const result = await client.getChatMessages(chatJid);
+      const paging = toMessagePaging(request.query);
+      const result = paging
+        ? await client.getChatMessages(chatJid, paging)
+        : await client.getChatMessages(chatJid);
       if (!result.success) {
         throw new BadRequestError('Failed to fetch chat messages', { error: result.error });
       }
 
       const items = result.messages ?? [];
-      reply.send({ success: true, data: { items, total: items.length } });
+      reply.send({
+        success: true,
+        data: { items, total: items.length, nextCursor: result.nextCursor ?? null },
+      });
     },
   );
 

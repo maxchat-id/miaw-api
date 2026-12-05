@@ -15,7 +15,6 @@ import { errorHandler } from '../../../src/utils/errorHandler.js';
 import { messagingRoutes } from '../../../src/routes/messaging.js';
 
 const GROUP = '120363000000000000@g.us';
-const OTHER = '6281100000009@s.whatsapp.net';
 
 describe('quoting a message that is no longer stored', () => {
   let server: FastifyInstance;
@@ -26,16 +25,8 @@ describe('quoting a message that is no longer stored', () => {
     client = {
       sendText: ok(),
       sendImage: ok(),
-      getChatMessages: vi.fn(async (jid: string) => ({
-        success: true,
-        messages: jid === GROUP ? [{ id: 'STORED-1', raw: {} }] : [],
-      })),
-      getMessageCounts: vi.fn(
-        () =>
-          new Map([
-            [OTHER, 0],
-            [GROUP, 1],
-          ]),
+      getStoredMessage: vi.fn((id: string) =>
+        id === 'STORED-1' ? { id: 'STORED-1', raw: {} } : undefined,
       ),
     };
 
@@ -82,8 +73,8 @@ describe('quoting a message that is no longer stored', () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ success: true, data: { messageId: 'MSG-1', to: GROUP } });
-    // Every chat was searched before giving up on the quote.
-    expect(client.getChatMessages).toHaveBeenCalledTimes(2);
+    // Looked up in every chat before giving up on the quote.
+    expect(client.getStoredMessage).toHaveBeenCalledWith('TRIMMED-1', undefined);
     expect(client.sendText).toHaveBeenCalledWith(GROUP, 'balas', undefined);
   });
 

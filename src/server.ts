@@ -207,6 +207,8 @@ export async function createServer(): Promise<FastifyInstance> {
       maxMessagesPerChat: config.maxMessagesPerChat,
       maxStoredMessages: config.maxStoredMessages,
       storeMessageThumbnails: config.storeMessageThumbnails,
+      messageStore: config.messageStore,
+      messageRetentionDays: config.messageRetentionDays,
     },
   });
 

@@ -12,7 +12,7 @@ import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
 
-const coreMock = vi.hoisted(() => ({ options: [] as any[] }));
+const coreMock = vi.hoisted(() => ({ options: [] as any[], clients: [] as any[] }));
 
 vi.mock('miaw-core', () => {
   class MiawClient {
@@ -20,8 +20,17 @@ vi.mock('miaw-core', () => {
     removeAllListeners = vi.fn();
     disconnect = vi.fn();
     connect = vi.fn().mockResolvedValue(undefined);
-    constructor(opts: unknown) {
+    retention: number;
+    getRuntimeOptions = vi.fn(() => ({ messageRetentionDays: this.retention }));
+    setMessageRetentionDays = vi.fn((days: number) => {
+      if (!Number.isInteger(days) || days < 0) throw new RangeError('bad retention');
+      this.retention = days;
+      return Promise.resolve();
+    });
+    constructor(opts: any) {
       coreMock.options.push(opts);
+      coreMock.clients.push(this);
+      this.retention = opts.messageRetentionDays ?? 90;
     }
   }
   return {
@@ -49,6 +58,7 @@ function makeManager(messageStore?: Record<string, unknown>): InstanceManager {
 describe('server-wide message-store limits', () => {
   beforeEach(async () => {
     coreMock.options.length = 0;
+    coreMock.clients.length = 0;
     sessionPath = await fs.mkdtemp(path.join(os.tmpdir(), 'miaw-message-store-'));
   });
 
@@ -94,5 +104,77 @@ describe('server-wide message-store limits', () => {
 
     expect(coreMock.options).toHaveLength(1);
     expect(coreMock.options[0]).toMatchObject({ instanceId: 'bot', maxMessagesPerChat: 300 });
+  });
+
+  it('pass the store kind and the retention from the environment', async () => {
+    await makeManager({ messageStore: 'sqlite', messageRetentionDays: 30 }).createInstance({
+      instanceId: 'bot',
+    });
+
+    expect(coreMock.options[0]).toMatchObject({ messageStore: 'sqlite', messageRetentionDays: 30 });
+  });
+});
+
+describe('per-instance message retention', () => {
+  beforeEach(async () => {
+    coreMock.options.length = 0;
+    coreMock.clients.length = 0;
+    sessionPath = await fs.mkdtemp(path.join(os.tmpdir(), 'miaw-message-retention-'));
+  });
+
+  afterEach(async () => {
+    await fs.rm(sessionPath, { recursive: true, force: true, maxRetries: 5, retryDelay: 20 });
+  });
+
+  const readRegistry = async () =>
+    JSON.parse(await fs.readFile(path.join(sessionPath, 'instances.json'), 'utf8'));
+
+  it('wins over the environment, and shows in the state', async () => {
+    const state = await makeManager({ messageRetentionDays: 30 }).createInstance({
+      instanceId: 'bot',
+      clientOptions: { messageRetentionDays: 7 },
+    });
+
+    expect(coreMock.options[0].messageRetentionDays).toBe(7);
+    expect(state.messageRetentionDays).toBe(7);
+  });
+
+  it('shows the effective value when the instance sets none', async () => {
+    const state = await makeManager().createInstance({ instanceId: 'bot' });
+
+    expect(state.messageRetentionDays).toBe(90);
+  });
+
+  it('changes on the live client, in the state and in the registry', async () => {
+    const manager = makeManager();
+    await manager.createInstance({ instanceId: 'bot' });
+
+    const state = manager.setMessageRetentionDays('bot', 14);
+    await (manager as any).persistQueue;
+
+    expect(coreMock.clients[0].setMessageRetentionDays).toHaveBeenCalledWith(14);
+    expect(state.messageRetentionDays).toBe(14);
+    expect(manager.getInstance('bot')?.messageRetentionDays).toBe(14);
+    expect((await readRegistry())[0].clientOptions).toEqual({ messageRetentionDays: 14 });
+  });
+
+  it('survives a restart', async () => {
+    const manager = makeManager();
+    await manager.createInstance({ instanceId: 'bot' });
+    manager.setMessageRetentionDays('bot', 0);
+    await (manager as any).persistQueue;
+
+    await makeManager().restore();
+
+    expect(coreMock.options[1]).toMatchObject({ instanceId: 'bot', messageRetentionDays: 0 });
+  });
+
+  it('refuses an unknown instance and a bad value, changing nothing', async () => {
+    const manager = makeManager();
+    await manager.createInstance({ instanceId: 'bot' });
+
+    expect(() => manager.setMessageRetentionDays('nope', 5)).toThrow(/not found/);
+    expect(() => manager.setMessageRetentionDays('bot', -1)).toThrow(RangeError);
+    expect(manager.getInstance('bot')?.messageRetentionDays).toBe(90);
   });
 });

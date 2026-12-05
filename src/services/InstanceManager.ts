@@ -59,10 +59,14 @@ interface InstanceManagerOptions {
   proxyPool?: ProxyPoolService;
   /** Applied to instances that did not set `syncFullHistory` themselves. */
   defaultSyncFullHistory?: boolean;
-  /** Message-store limits of every instance; an unset one keeps miaw-core's default. */
+  /** Message-store settings of every instance; an unset one keeps miaw-core's default. */
   messageStore?: Pick<
     MiawClientOptions,
-    'maxMessagesPerChat' | 'maxStoredMessages' | 'storeMessageThumbnails'
+    | 'maxMessagesPerChat'
+    | 'maxStoredMessages'
+    | 'storeMessageThumbnails'
+    | 'messageStore'
+    | 'messageRetentionDays'
   >;
 }
 
@@ -246,6 +250,7 @@ export class InstanceManager extends EventEmitter {
       webhookEnabled: !!config.webhookUrl,
       createdAt: new Date(),
       lastActivity: new Date(),
+      messageRetentionDays: client.getRuntimeOptions().messageRetentionDays,
     };
 
     const managed: ManagedInstance = {
@@ -365,6 +370,28 @@ export class InstanceManager extends EventEmitter {
   }
 
   /**
+   * Change how many days an instance keeps messages, on the live client and
+   * in the registry, so a restart keeps the value.
+   * @throws RangeError when `days` is not a whole number >= 0
+   */
+  setMessageRetentionDays(instanceId: string, days: number): InstanceState {
+    const managed = this.instances.get(instanceId);
+
+    if (!managed) {
+      throw new Error(`Instance ${instanceId} not found`);
+    }
+
+    // Prunes in the background; a failure there is logged by miaw-core.
+    void managed.client.setMessageRetentionDays(days);
+    managed.config.clientOptions = { ...managed.config.clientOptions, messageRetentionDays: days };
+    this.updateState(instanceId, { messageRetentionDays: days });
+    void this.persist();
+    this.logger.info({ instanceId, days }, 'Message retention updated');
+
+    return managed.state;
+  }
+
+  /**
    * Get MiawClient for instance
    */
   getClient(instanceId: string): MiawClient | null {
@@ -406,7 +433,9 @@ export class InstanceManager extends EventEmitter {
     const { proxy: effectiveProxy, source: proxySource } = this.resolveEffectiveProxy(nextConfig);
     const nextClient = this.createClient(nextConfig, effectiveProxy);
 
-    await managed.client.disconnect();
+    // Disposed, not only disconnected: the replaced client's message store and
+    // retention timer would otherwise stay open beside the new client's.
+    await managed.client.dispose();
     managed.client.removeAllListeners();
     this.setupClientEvents(instanceId, nextClient);
     managed.client = nextClient;
@@ -539,7 +568,9 @@ export class InstanceManager extends EventEmitter {
 
     // Error
     client.on('error', (error: Error) => {
-      this.logger.error({ instanceId, error: error.message }, 'Instance error');
+      // `code` names a message store failure (MESSAGE_STORE_WRITE_FAILED, ...) for alerting.
+      const { code } = error as Error & { code?: string };
+      this.logger.error({ instanceId, error: error.message, code }, 'Instance error');
       this.emitWebhook(instanceId, 'error', { error: error.message });
     });
 
