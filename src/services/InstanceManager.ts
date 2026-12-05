@@ -433,7 +433,9 @@ export class InstanceManager extends EventEmitter {
     const { proxy: effectiveProxy, source: proxySource } = this.resolveEffectiveProxy(nextConfig);
     const nextClient = this.createClient(nextConfig, effectiveProxy);
 
-    await managed.client.disconnect();
+    // Disposed, not only disconnected: the replaced client's message store and
+    // retention timer would otherwise stay open beside the new client's.
+    await managed.client.dispose();
     managed.client.removeAllListeners();
     this.setupClientEvents(instanceId, nextClient);
     managed.client = nextClient;
@@ -566,7 +568,9 @@ export class InstanceManager extends EventEmitter {
 
     // Error
     client.on('error', (error: Error) => {
-      this.logger.error({ instanceId, error: error.message }, 'Instance error');
+      // `code` names a message store failure (MESSAGE_STORE_WRITE_FAILED, ...) for alerting.
+      const { code } = error as Error & { code?: string };
+      this.logger.error({ instanceId, error: error.message, code }, 'Instance error');
       this.emitWebhook(instanceId, 'error', { error: error.message });
     });
 
