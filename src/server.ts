@@ -203,6 +203,11 @@ export async function createServer(): Promise<FastifyInstance> {
     webhookRetryDelay: config.webhookRetryDelay,
     proxyPool,
     defaultSyncFullHistory: config.defaultSyncFullHistory,
+    messageStore: {
+      maxMessagesPerChat: config.maxMessagesPerChat,
+      maxStoredMessages: config.maxStoredMessages,
+      storeMessageThumbnails: config.storeMessageThumbnails,
+    },
   });
 
   // Create webhook dispatcher
