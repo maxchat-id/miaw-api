@@ -264,8 +264,9 @@ WhatsApp uses LID (Limited ID) as a privacy measure for phone numbers. When What
 **Note:** Returns empty array if chat has no messages in store.
 
 **Paging:** without \`limit\` or \`before\` the route returns the messages held in memory.
-With either, it pages through every stored message, newest first: pass the
-\`nextCursor\` of a response as \`before\` for the older ones. No \`nextCursor\` = last page.
+With either, it pages through every stored message, from the newest page to older ones
+(each page oldest first): pass the \`nextCursor\` of a response as \`before\` for the older
+ones. No \`nextCursor\` = last page.
 
 **Response:** Array of MiawMessage objects with:
 - \`id\`: Message ID

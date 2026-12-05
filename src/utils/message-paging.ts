@@ -12,7 +12,8 @@ export const messagePagingQuery = {
       type: 'integer',
       minimum: 1,
       maximum: 500,
-      description: 'Messages per page, newest first (default 50 when before is given)',
+      description:
+        'Messages per page (default 50 when only before is given). Pages run from the newest messages to older ones; each page is oldest first',
     },
     before: {
       type: 'string',

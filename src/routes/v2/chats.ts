@@ -116,7 +116,8 @@ export async function chatRoutesV2(server: FastifyInstance): Promise<void> {
         description:
           'List the messages held for a chat. Use POST .../message-history-loads first ' +
           'to pull older messages from WhatsApp into the store. Without limit or before: ' +
-          'the messages held in memory. With either: every stored message, newest first; ' +
+          'the messages held in memory. With either: every stored message, newest page first ' +
+          '(each page oldest first); ' +
           'pass data.nextCursor as before for the older ones (null on the last page).',
         tags: ['Chats'],
         summary: 'List chat messages',
