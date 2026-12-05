@@ -59,10 +59,14 @@ interface InstanceManagerOptions {
   proxyPool?: ProxyPoolService;
   /** Applied to instances that did not set `syncFullHistory` themselves. */
   defaultSyncFullHistory?: boolean;
-  /** Message-store limits of every instance; an unset one keeps miaw-core's default. */
+  /** Message-store settings of every instance; an unset one keeps miaw-core's default. */
   messageStore?: Pick<
     MiawClientOptions,
-    'maxMessagesPerChat' | 'maxStoredMessages' | 'storeMessageThumbnails'
+    | 'maxMessagesPerChat'
+    | 'maxStoredMessages'
+    | 'storeMessageThumbnails'
+    | 'messageStore'
+    | 'messageRetentionDays'
   >;
 }
 
@@ -246,6 +250,7 @@ export class InstanceManager extends EventEmitter {
       webhookEnabled: !!config.webhookUrl,
       createdAt: new Date(),
       lastActivity: new Date(),
+      messageRetentionDays: client.getRuntimeOptions().messageRetentionDays,
     };
 
     const managed: ManagedInstance = {
@@ -360,6 +365,28 @@ export class InstanceManager extends EventEmitter {
     this.updateState(instanceId, patch);
     void this.persist();
     this.logger.info({ instanceId }, 'Webhook updated');
+
+    return managed.state;
+  }
+
+  /**
+   * Change how many days an instance keeps messages, on the live client and
+   * in the registry, so a restart keeps the value.
+   * @throws RangeError when `days` is not a whole number >= 0
+   */
+  setMessageRetentionDays(instanceId: string, days: number): InstanceState {
+    const managed = this.instances.get(instanceId);
+
+    if (!managed) {
+      throw new Error(`Instance ${instanceId} not found`);
+    }
+
+    // Prunes in the background; a failure there is logged by miaw-core.
+    void managed.client.setMessageRetentionDays(days);
+    managed.config.clientOptions = { ...managed.config.clientOptions, messageRetentionDays: days };
+    this.updateState(instanceId, { messageRetentionDays: days });
+    void this.persist();
+    this.logger.info({ instanceId, days }, 'Message retention updated');
 
     return managed.state;
   }

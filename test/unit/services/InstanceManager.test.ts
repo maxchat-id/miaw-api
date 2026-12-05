@@ -9,6 +9,7 @@ const coreMock = vi.hoisted(() => ({ clients: [] as any[], options: [] as any[] 
 // Mock miaw-core so createInstance does not spin up a real WhatsApp client
 vi.mock('miaw-core', () => {
   class MiawClient {
+    getRuntimeOptions = vi.fn(() => ({ messageRetentionDays: 90 }));
     handlers = new Map<string, (...args: any[]) => void>();
     on = vi.fn((event: string, handler: (...args: any[]) => void) => {
       this.handlers.set(event, handler);

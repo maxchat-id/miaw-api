@@ -41,8 +41,9 @@ describe('v2 capabilities beyond the v1 port', () => {
       markChatUnread: ok(),
       clearChat: ok(),
       deleteChat: ok(),
-      getChatMessages: vi.fn(async () => ({ success: true, messages: [{ id: 'MSG-1', raw: {} }] })),
-      getMessageCounts: vi.fn(() => new Map([[CHAT, 1]])),
+      getStoredMessage: vi.fn((id: string) =>
+        id === 'MSG-1' ? { id: 'MSG-1', raw: {} } : undefined,
+      ),
     };
 
     server = Fastify({ logger: false });

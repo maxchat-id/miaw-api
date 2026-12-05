@@ -17,6 +17,7 @@ const coreMock = vi.hoisted(() => ({ options: [] as any[] }));
 
 vi.mock('miaw-core', () => {
   class MiawClient {
+    getRuntimeOptions = vi.fn(() => ({ messageRetentionDays: 90 }));
     on = vi.fn().mockReturnThis();
     removeAllListeners = vi.fn();
     disconnect = vi.fn();

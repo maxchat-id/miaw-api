@@ -236,15 +236,25 @@ export async function sessionRoutesV2(server: FastifyInstance): Promise<void> {
               maximum: 600000,
               description: 'Base delay in ms; the backoff doubles it per attempt.',
             },
+            messageRetentionDays: {
+              type: 'integer',
+              minimum: 0,
+              description:
+                'Days the sqlite message store keeps messages; 0 keeps all. Kept across restarts.',
+            },
           },
         },
       },
     },
     async (request, reply) => {
       const { instanceId } = request.params as { instanceId: string };
-      const patch = request.body as Partial<RuntimeOptions>;
+      const { messageRetentionDays, ...patch } = request.body as Partial<RuntimeOptions>;
       const client = requireClient(server, instanceId);
 
+      // Through the manager, which also writes it to the registry.
+      if (messageRetentionDays !== undefined) {
+        server.instanceManager.setMessageRetentionDays(instanceId, messageRetentionDays);
+      }
       reply.send({ success: true, data: client.setRuntimeOptions(patch) });
     },
   );

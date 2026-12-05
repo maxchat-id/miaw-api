@@ -2,7 +2,7 @@
  * Environment configuration
  */
 
-import type { ProxyRotationStrategy } from 'miaw-core';
+import type { MiawClientOptions, ProxyRotationStrategy } from 'miaw-core';
 
 // Default values that indicate insecure configuration
 const DEFAULT_API_KEY = 'miaw-api-key';
@@ -43,6 +43,10 @@ interface Config {
   maxMessagesPerChat?: number;
   maxStoredMessages?: number;
   storeMessageThumbnails?: boolean;
+  // Where every instance keeps its messages, and for how many days the sqlite
+  // store keeps them. Undefined leaves miaw-core's defaults (memory, 90 days).
+  messageStore?: MiawClientOptions['messageStore'];
+  messageRetentionDays?: number;
 
   // Proxy Pool
   proxyFile?: string;
@@ -94,6 +98,11 @@ function loadConfig(): Config {
       'MIAW_STORE_MESSAGE_THUMBNAILS',
       process.env.MIAW_STORE_MESSAGE_THUMBNAILS,
     ),
+    messageStore: parseMessageStore(process.env.MESSAGE_STORE),
+    messageRetentionDays: parseOptionalCount(
+      'MESSAGE_RETENTION_DAYS',
+      process.env.MESSAGE_RETENTION_DAYS,
+    ),
     proxyFile: process.env.MIAW_PROXY_FILE || undefined,
     proxyStrategy: parseProxyStrategy(process.env.MIAW_PROXY_STRATEGY),
     webhookTimeout: parseInt(process.env.WEBHOOK_TIMEOUT_MS || '10000', 10),
@@ -136,6 +145,17 @@ function parseOptionalCount(name: string, value: string | undefined): number | u
     throw new Error(`Invalid ${name} "${value}". Expected a whole number, 0 or more.`);
   }
   return count;
+}
+
+function parseMessageStore(value: string | undefined): MiawClientOptions['messageStore'] {
+  if (value === undefined || value.trim() === '') {
+    return undefined;
+  }
+  const kind = value.trim();
+  if (kind !== 'memory' && kind !== 'sqlite') {
+    throw new Error(`Invalid MESSAGE_STORE "${value}". Expected "memory" or "sqlite".`);
+  }
+  return kind;
 }
 
 function parseProxyStrategy(value: string | undefined): ProxyRotationStrategy {

@@ -25,10 +25,10 @@ import { assertTagsAllowed } from '../utils/mentions';
 /**
  * Helper to find a message by ID across all chats or within a specific chat.
  * miaw-core's message operations need the full MiawMessage (with `raw`), so
- * we reconstruct it from the in-memory message store.
+ * we take it from miaw-core's message store.
  * @param client - MiawClient instance
  * @param messageId - Message ID to find
- * @param chatJid - Optional chat JID to search in (speeds up lookup)
+ * @param chatJid - Optional chat JID to search in
  * @returns The message object or null if not found
  */
 async function findMessageById(
@@ -36,26 +36,7 @@ async function findMessageById(
   messageId: string,
   chatJid?: string,
 ): Promise<MiawMessage | null> {
-  if (chatJid) {
-    // If chatJid is provided, search only in that chat
-    const chatResult = await client.getChatMessages(chatJid);
-    if (chatResult.success && chatResult.messages) {
-      return chatResult.messages.find((m) => m.id === messageId) || null;
-    }
-  } else {
-    // Search through all chats (less efficient)
-    const messageCounts = client.getMessageCounts();
-    for (const jid of messageCounts.keys()) {
-      const chatResult = await client.getChatMessages(jid);
-      if (chatResult.success && chatResult.messages) {
-        const found = chatResult.messages.find((m) => m.id === messageId);
-        if (found) {
-          return found;
-        }
-      }
-    }
-  }
-  return null;
+  return client.getStoredMessage(messageId, chatJid) ?? null;
 }
 
 /**

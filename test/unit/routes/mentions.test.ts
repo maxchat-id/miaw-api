@@ -30,11 +30,9 @@ describe('tagging people in groups', () => {
       sendImage: ok(),
       sendVideo: ok(),
       sendDocument: ok(),
-      getChatMessages: vi.fn(async () => ({
-        success: true,
-        messages: [{ id: 'QUOTED-1', raw: {} }],
-      })),
-      getMessageCounts: vi.fn(() => new Map([[GROUP, 1]])),
+      getStoredMessage: vi.fn((id: string) =>
+        id === 'QUOTED-1' ? { id: 'QUOTED-1', raw: {} } : undefined,
+      ),
       getGroupParticipants: vi.fn(async () => [
         {
           jid: '6281100000001@s.whatsapp.net',

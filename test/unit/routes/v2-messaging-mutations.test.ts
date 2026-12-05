@@ -29,8 +29,7 @@ describe('v2 message mutations', () => {
   beforeEach(async () => {
     status = 'connected';
     client = {
-      getChatMessages: vi.fn(async () => ({ success: true, messages: [message] })),
-      getMessageCounts: vi.fn(() => new Map([[CHAT, 1]])),
+      getStoredMessage: vi.fn((id: string) => (id === message.id ? message : undefined)),
       editMessage: vi.fn(async () => ({ messageId: 'MSG-1' })),
       deleteMessage: vi.fn(async () => undefined),
       deleteMessageForMe: vi.fn(async () => undefined),
@@ -243,7 +242,7 @@ describe('v2 message mutations', () => {
   });
 
   it('404s an unknown message and 503s a disconnected instance', async () => {
-    client.getChatMessages.mockResolvedValue({ success: true, messages: [] });
+    client.getStoredMessage.mockReturnValue(undefined);
     const missing = await call('DELETE', `/instances/bot/messages/NOPE?chatJid=${CHAT}`);
     expect(missing.statusCode).toBe(404);
 

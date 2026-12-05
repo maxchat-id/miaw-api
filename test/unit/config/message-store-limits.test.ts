@@ -13,6 +13,8 @@ const VARIABLES = [
   'MIAW_MAX_MESSAGES_PER_CHAT',
   'MIAW_MAX_STORED_MESSAGES',
   'MIAW_STORE_MESSAGE_THUMBNAILS',
+  'MESSAGE_STORE',
+  'MESSAGE_RETENTION_DAYS',
 ];
 
 describe('message-store limits from the environment', () => {
@@ -33,6 +35,30 @@ describe('message-store limits from the environment', () => {
     expect(config.maxMessagesPerChat).toBeUndefined();
     expect(config.maxStoredMessages).toBeUndefined();
     expect(config.storeMessageThumbnails).toBeUndefined();
+    expect(config.messageStore).toBeUndefined();
+    expect(config.messageRetentionDays).toBeUndefined();
+  });
+
+  it('pick the store kind and the retention', async () => {
+    process.env.MESSAGE_STORE = 'sqlite';
+    process.env.MESSAGE_RETENTION_DAYS = '30';
+
+    const { config } = await import('../../../src/config');
+
+    expect(config.messageStore).toBe('sqlite');
+    expect(config.messageRetentionDays).toBe(30);
+  });
+
+  it('reject a store kind other than memory or sqlite', async () => {
+    process.env.MESSAGE_STORE = 'mongo';
+
+    await expect(import('../../../src/config')).rejects.toThrow(/MESSAGE_STORE/);
+  });
+
+  it('reject a retention that is not a whole number of days', async () => {
+    process.env.MESSAGE_RETENTION_DAYS = '1.5';
+
+    await expect(import('../../../src/config')).rejects.toThrow(/MESSAGE_RETENTION_DAYS/);
   });
 
   it('read whole numbers, with 0 for no limit', async () => {

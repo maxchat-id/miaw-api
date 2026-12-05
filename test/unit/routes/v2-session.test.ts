@@ -49,7 +49,10 @@ describe('v2 session', () => {
         lastSyncTime: new Date('2026-07-01T00:00:00.000Z'),
       })),
     };
-    manager = { getClient: vi.fn(() => client) };
+    manager = {
+      getClient: vi.fn(() => client),
+      setMessageRetentionDays: vi.fn(() => ({})),
+    };
 
     server = Fastify({ logger: false });
     server.setErrorHandler(errorHandler);
@@ -150,6 +153,24 @@ describe('v2 session', () => {
     expect(client.setRuntimeOptions).toHaveBeenCalledWith({ autoReconnect: false });
     expect(res.json().data.autoReconnect).toBe(false);
     expect(res.json().data.reconnectDelay).toBe(3000);
+  });
+
+  it('changes the retention through the instance manager, so it is kept', async () => {
+    const res = await call('PATCH', '/instances/bot/runtime', {
+      messageRetentionDays: 14,
+      debug: true,
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(manager.setMessageRetentionDays).toHaveBeenCalledWith('bot', 14);
+    expect(client.setRuntimeOptions).toHaveBeenCalledWith({ debug: true });
+  });
+
+  it('rejects a retention that is not a whole number of days', async () => {
+    const res = await call('PATCH', '/instances/bot/runtime', { messageRetentionDays: -1 });
+
+    expect(res.statusCode).toBe(400);
+    expect(manager.setMessageRetentionDays).not.toHaveBeenCalled();
   });
 
   it('rejects an empty patch', async () => {

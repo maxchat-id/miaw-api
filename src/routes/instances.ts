@@ -49,6 +49,7 @@ export async function instanceRoutes(server: FastifyInstance): Promise<void> {
                   webhookEnabled: { type: 'boolean' },
                   createdAt: { type: 'string', format: 'date-time' },
                   lastActivity: { type: 'string', format: 'date-time' },
+                  messageRetentionDays: { type: 'integer' },
                 },
               },
             },
@@ -125,6 +126,7 @@ export async function instanceRoutes(server: FastifyInstance): Promise<void> {
                     webhookEnabled: { type: 'boolean' },
                     createdAt: { type: 'string', format: 'date-time' },
                     lastActivity: { type: 'string', format: 'date-time' },
+                    messageRetentionDays: { type: 'integer' },
                   },
                 },
               },
@@ -177,6 +179,7 @@ export async function instanceRoutes(server: FastifyInstance): Promise<void> {
                   webhookEnabled: { type: 'boolean' },
                   createdAt: { type: 'string', format: 'date-time' },
                   lastActivity: { type: 'string', format: 'date-time' },
+                  messageRetentionDays: { type: 'integer' },
                   connectedAt: { type: 'string', format: 'date-time', nullable: true },
                   phoneNumber: { type: 'string', nullable: true },
                 },
@@ -223,7 +226,9 @@ export async function instanceRoutes(server: FastifyInstance): Promise<void> {
     '/instances/:id',
     {
       schema: {
-        description: 'Update instance webhook settings (URL and/or events)',
+        description:
+          'Update instance webhook settings (URL and/or events) and how many days its ' +
+          'messages are kept (messageRetentionDays, 0 = all; sqlite message store only)',
         tags: ['Instances'],
         summary: 'Update instance',
         params: {
@@ -251,6 +256,7 @@ export async function instanceRoutes(server: FastifyInstance): Promise<void> {
                   webhookEnabled: { type: 'boolean' },
                   createdAt: { type: 'string', format: 'date-time' },
                   lastActivity: { type: 'string', format: 'date-time' },
+                  messageRetentionDays: { type: 'integer' },
                   connectedAt: { type: 'string', format: 'date-time', nullable: true },
                   phoneNumber: { type: 'string', nullable: true },
                 },
@@ -275,18 +281,25 @@ export async function instanceRoutes(server: FastifyInstance): Promise<void> {
     },
     async (request, reply) => {
       const params = request.params as { id: string };
-      const body = request.body as {
+      const { messageRetentionDays, ...webhook } = request.body as {
         webhookUrl?: string | null;
         webhookEvents?: WebhookEvent[];
+        messageRetentionDays?: number;
       };
       const instanceManager = server.instanceManager;
 
-      if (body.webhookUrl) {
-        await assertSafeWebhookUrl(body.webhookUrl, config.webhookSsrfAllowlist);
+      if (webhook.webhookUrl) {
+        await assertSafeWebhookUrl(webhook.webhookUrl, config.webhookSsrfAllowlist);
       }
 
       try {
-        const state = instanceManager.updateWebhook(params.id, body);
+        let state =
+          messageRetentionDays === undefined
+            ? undefined
+            : instanceManager.setMessageRetentionDays(params.id, messageRetentionDays);
+        if (state === undefined || Object.keys(webhook).length > 0) {
+          state = instanceManager.updateWebhook(params.id, webhook);
+        }
         reply.send({
           success: true,
           data: state,

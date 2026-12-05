@@ -62,10 +62,10 @@ function requireConnectedClient(server: FastifyInstance, instanceId: string): Mi
 
 /**
  * miaw-core needs the full MiawMessage (with `raw`) to quote a reply, so the
- * id is resolved against the in-memory store first.
+ * id is resolved against miaw-core's message store first.
  *
- * The store keeps only the newest messages of a chat, so the quoted one may no
- * longer be there. The message is then sent without the quote: a reply that
+ * The store keeps only the newest messages of a chat (or, with sqlite, the
+ * last days of them), so the quoted one may no longer be there. The message is then sent without the quote: a reply that
  * arrives as a plain message is better than one that is not sent at all.
  */
 async function resolveQuoted(
@@ -78,13 +78,9 @@ async function resolveQuoted(
     return undefined;
   }
 
-  const jids = chatJid ? [chatJid] : client.getMessageCounts().keys();
-  for (const jid of jids) {
-    const result = await client.getChatMessages(jid);
-    const found = result.success ? result.messages?.find((m) => m.id === quotedId) : undefined;
-    if (found) {
-      return found;
-    }
+  const found = client.getStoredMessage(quotedId, chatJid);
+  if (found) {
+    return found;
   }
 
   log.warn({ quoted: quotedId, chatJid }, 'Quoted message is not stored; sending without it');
