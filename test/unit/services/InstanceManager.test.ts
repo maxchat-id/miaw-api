@@ -182,6 +182,24 @@ describe('InstanceManager QR caching (C4/C5)', () => {
     handlerFor(client, 'connection')('disconnected');
     expect(manager.getInstance('bot')?.lastPairingCode).toBeUndefined();
   });
+
+  it('drops the QR when the connection that issued it ends', async () => {
+    const manager = new InstanceManager({
+      sessionPath: './sessions',
+      webhookSecret: 'test-secret',
+      webhookTimeout: 1000,
+      webhookMaxRetries: 3,
+      webhookRetryDelay: 1000,
+    });
+    await manager.createInstance({ instanceId: 'bot' });
+    const client = manager.getClient('bot');
+
+    handlerFor(client, 'qr')('qr-payload');
+    // A QR ref is bound to its socket like a pairing code; once the client
+    // stops, GET …/qr must not serve one nobody can scan.
+    handlerFor(client, 'connection')('disconnected');
+    expect(manager.getInstance('bot')?.lastQr).toBeUndefined();
+  });
 });
 
 describe('InstanceManager proxy resolution', () => {
