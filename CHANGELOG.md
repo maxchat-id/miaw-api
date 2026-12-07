@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`clientOptions.reconnectDelay` on instance create is limited to
+  100–600000 ms**, the same range `PATCH …/runtime` already enforced. A value
+  outside it answers 400 instead of creating the instance; before, `0` was
+  accepted and miaw-core replaced it with its 3000 ms default.
+- With miaw-core [#21](https://github.com/maxchat-id/miaw-core/issues/21),
+  **`clientOptions.maxReconnectAttempts: 0` means "never reconnect"** (it used
+  to become unlimited retries), on create and on `PATCH …/runtime` alike. An
+  instance stored with `0` keeps that meaning after a restart; leave the option
+  out for unlimited retries.
 - **A reply to a message that is no longer stored is sent without the quote
   instead of failing.** miaw-core now keeps only the newest messages of each
   chat, so the message a `quoted` id names can be gone from the store. Every
