@@ -115,7 +115,8 @@ export function registerSchemas(server: FastifyInstance): void {
           debug: { type: 'boolean' },
           autoReconnect: { type: 'boolean' },
           maxReconnectAttempts: { type: 'integer', minimum: 0 },
-          reconnectDelay: { type: 'integer', minimum: 0 },
+          // Same bounds as the runtime-options patch (routes/v2/session.ts).
+          reconnectDelay: { type: 'integer', minimum: 100, maximum: 600000 },
           syncFullHistory: { type: 'boolean' },
           browser: {
             type: 'array',

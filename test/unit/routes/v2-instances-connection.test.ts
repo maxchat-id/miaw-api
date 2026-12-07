@@ -97,6 +97,29 @@ describe('v2 instances + connection', () => {
     );
   });
 
+  // Same bounds as the runtime-options patch (routes/v2/session.ts).
+  it.each([0, 99, 600001])('rejects clientOptions.reconnectDelay %i on create', async (delay) => {
+    const res = await call('POST', '/instances', {
+      instanceId: 'bot',
+      clientOptions: { reconnectDelay: delay },
+    });
+
+    expect(res.statusCode).toBe(400);
+    expect(manager.createInstance).not.toHaveBeenCalled();
+  });
+
+  it('accepts reconnectDelay 100 and maxReconnectAttempts 0 on create', async () => {
+    const res = await call('POST', '/instances', {
+      instanceId: 'bot',
+      clientOptions: { reconnectDelay: 100, maxReconnectAttempts: 0 },
+    });
+
+    expect(res.statusCode).toBe(201);
+    expect(manager.createInstance).toHaveBeenCalledWith(
+      expect.objectContaining({ clientOptions: { reconnectDelay: 100, maxReconnectAttempts: 0 } }),
+    );
+  });
+
   it('keeps the v1 SSRF guard on webhook URLs', async () => {
     const res = await call('POST', '/instances', {
       instanceId: 'bot',
