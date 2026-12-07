@@ -164,6 +164,24 @@ describe('InstanceManager QR caching (C4/C5)', () => {
     handlerFor(client, 'connection')('connected');
     expect(manager.getInstance('bot')?.lastPairingCode).toBeUndefined();
   });
+
+  it('drops the pairing code when the connection that issued it ends', async () => {
+    const manager = new InstanceManager({
+      sessionPath: './sessions',
+      webhookSecret: 'test-secret',
+      webhookTimeout: 1000,
+      webhookMaxRetries: 3,
+      webhookRetryDelay: 1000,
+    });
+    await manager.createInstance({ instanceId: 'bot' });
+    const client = manager.getClient('bot');
+
+    handlerFor(client, 'pairing_code')('ABCD-1234');
+    // miaw-core#24: an expired code ends in `disconnected`; the code died with
+    // its socket, so GET …/authentication/pairing-code must not serve it.
+    handlerFor(client, 'connection')('disconnected');
+    expect(manager.getInstance('bot')?.lastPairingCode).toBeUndefined();
+  });
 });
 
 describe('InstanceManager proxy resolution', () => {

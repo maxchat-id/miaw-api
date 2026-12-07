@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`GET …/authentication/pairing-code` no longer serves an expired code.** The
+  cached code was cleared only on `connected`. A pairing code dies with the
+  connection that issued it, and miaw-core now ends an expired one in
+  `disconnected` (miaw-core#24), so the cache is cleared there too and the
+  route answers 404 until `PUT …/connection` issues a new code.
+
 ### Changed
 
 - **A reply to a message that is no longer stored is sent without the quote

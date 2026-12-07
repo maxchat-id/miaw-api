@@ -502,6 +502,8 @@ export class InstanceManager extends EventEmitter {
           connectedAt: Date.now(),
         });
       } else if (state === 'disconnected') {
+        // A pairing code dies with the socket that issued it (miaw-core#24).
+        this.updateState(instanceId, { lastPairingCode: undefined });
         this.emitWebhook(instanceId, 'disconnected', {
           reason: 'Disconnected',
         });
