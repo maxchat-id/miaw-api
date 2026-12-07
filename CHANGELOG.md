@@ -14,10 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   outside it answers 400 instead of creating the instance; before, `0` was
   accepted and miaw-core replaced it with its 3000 ms default.
 - With miaw-core [#21](https://github.com/maxchat-id/miaw-core/issues/21),
-  **`clientOptions.maxReconnectAttempts: 0` means "never reconnect"** (it used
-  to become unlimited retries), on create and on `PATCH …/runtime` alike. An
-  instance stored with `0` keeps that meaning after a restart; leave the option
-  out for unlimited retries.
+  **`clientOptions.maxReconnectAttempts: 0` means "never reconnect"**. On
+  create it used to become unlimited retries, so an instance already stored
+  with `0` stops reconnecting on its own after the upgrade; remove the option
+  for unlimited retries. A `0` set through `PATCH …/runtime` already stopped
+  retries, but with an `error` event ("Max reconnection attempts reached") and
+  a `reconnecting` status until the watchdog; it now reports `disconnected`
+  without that `error`.
 - **A reply to a message that is no longer stored is sent without the quote
   instead of failing.** miaw-core now keeps only the newest messages of each
   chat, so the message a `quoted` id names can be gone from the store. Every
