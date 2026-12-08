@@ -23,6 +23,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `nextCursor` (v2: `data.nextCursor`, `null` on the last page). Without either
   the route returns the in-memory messages as before.
 
+### Fixed
+
+- **`GET …/authentication/pairing-code` no longer serves an expired code.** The
+  cached code was cleared only on `connected`. A pairing code dies with the
+  connection that issued it, and miaw-core now ends an expired one in
+  `disconnected` (miaw-core#24), so the cache is cleared there too and the
+  route answers 404 until `PUT …/connection` issues a new code.
+- **`GET …/qr` no longer serves a QR from a connection that has stopped.** The
+  QR was cleared only on `connected`, the same as the pairing code, so it is now
+  cleared on `disconnected` too.
+
 ### Changed
 
 - Quote, react, edit, delete, forward and media download look the message up
